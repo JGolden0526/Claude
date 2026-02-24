@@ -1,0 +1,57 @@
+name: ChronoApp
+options:
+  bundleIdPrefix: com.chronoapp
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.0"
+  generateEmptyDirectories: true
+
+settings:
+  MARKETING_VERSION: "1.0.0"
+  CURRENT_PROJECT_VERSION: "1"
+  SWIFT_VERSION: "5.9"
+  IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+
+targets:
+  ChronoApp:
+    type: application
+    platform: iOS
+    sources:
+      - ChronoApp
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.chronoapp.ChronoApp
+      INFOPLIST_FILE: ChronoApp/Resources/Info.plist
+      TARGETED_DEVICE_FAMILY: "1,2"
+      SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+    dependencies:
+      - sdk: EventKit.framework
+      - sdk: NaturalLanguage.framework
+      - sdk: AuthenticationServices.framework
+      - sdk: UserNotifications.framework
+      - sdk: CoreLocation.framework
+    info:
+      path: ChronoApp/Resources/Info.plist
+      properties:
+        NSCalendarsUsageDescription: "ChronoApp needs access to your Calendar to create and manage events."
+        NSCalendarsWriteOnlyAccessUsageDescription: "ChronoApp needs write access to create calendar events."
+        NSRemindersUsageDescription: "ChronoApp needs access to your Reminders to create and manage reminders."
+        NSLocationWhenInUseUsageDescription: "ChronoApp uses your location for location-based reminders."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "ChronoApp uses your location for location-based reminders."
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - "com.chronoapp.oauth"
+            CFBundleURLName: "com.chronoapp.ChronoApp"
+        LSApplicationQueriesSchemes:
+          - "googlegmail"
+          - "ms-outlook"
+        UILaunchScreen:
+          UIImageName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
