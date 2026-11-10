@@ -151,7 +151,8 @@ ChronoApp/
 - **ASWebAuthenticationSession** for secure OAuth flows
 - **UserNotifications** for local reminder notifications
 - **URLSession** for REST API calls (no third-party SDKs)
-- **UserDefaults** for local persistence (production: consider Core Data or SwiftData)
+- **Keychain** for OAuth tokens (device only, excluded from backups)
+- **UserDefaults** for non-secret local persistence (production: consider Core Data or SwiftData)
 
 ## iPad Support
 

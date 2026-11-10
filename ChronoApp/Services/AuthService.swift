@@ -74,7 +74,10 @@ final class AuthService: NSObject, ObservableObject, ASWebAuthenticationPresenta
         account.refreshToken = tokenResponse.refreshToken
         account.tokenExpiry = Date().addingTimeInterval(tokenResponse.expiresIn)
 
-        // Remove existing account of same provider
+        // Remove existing account of same provider, including its stored tokens
+        for old in connectedAccounts where old.provider == provider {
+            storage.removeTokens(for: old.id)
+        }
         connectedAccounts.removeAll { $0.provider == provider }
         connectedAccounts.append(account)
         storage.save(connectedAccounts)
@@ -82,6 +85,7 @@ final class AuthService: NSObject, ObservableObject, ASWebAuthenticationPresenta
 
     func disconnect(account: EmailAccount) {
         connectedAccounts.removeAll { $0.id == account.id }
+        storage.removeTokens(for: account.id)
         storage.save(connectedAccounts)
     }
 
@@ -267,19 +271,84 @@ enum AuthError: LocalizedError {
 
 // MARK: - AccountStorage
 
+/// Persists account metadata to UserDefaults and OAuth tokens to the Keychain.
 private class AccountStorage {
     private let key = "chrono.accounts"
+    private let defaults = UserDefaults.standard
+    private let keychain = KeychainStore(service: "com.chronoapp.oauth-tokens")
+
+    private struct StoredTokens: Codable {
+        var accessToken: String?
+        var refreshToken: String?
+    }
+
+    /// Shape of accounts saved by builds that wrote tokens into UserDefaults.
+    private struct LegacyAccount: Decodable {
+        let id: UUID
+        let accessToken: String?
+        let refreshToken: String?
+    }
 
     func save(_ accounts: [EmailAccount]) {
+        for account in accounts {
+            saveTokens(for: account)
+        }
         guard let data = try? JSONEncoder().encode(accounts) else { return }
-        UserDefaults.standard.set(data, forKey: key)
+        defaults.set(data, forKey: key)
     }
 
     func load() -> [EmailAccount] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let accounts = try? JSONDecoder().decode([EmailAccount].self, from: data) else {
+        guard let data = defaults.data(forKey: key) else {
+            // No metadata means a fresh install. Keychain items survive app
+            // deletion, so clear any tokens left by a previous install.
+            try? keychain.removeAll()
             return []
         }
+        guard var accounts = try? JSONDecoder().decode([EmailAccount].self, from: data) else {
+            return []
+        }
+
+        let legacy = (try? JSONDecoder().decode([LegacyAccount].self, from: data)) ?? []
+        let needsMigration = legacy.contains { $0.accessToken != nil || $0.refreshToken != nil }
+
+        for index in accounts.indices {
+            let id = accounts[index].id
+            if let tokens = loadTokens(for: id) {
+                accounts[index].accessToken = tokens.accessToken
+                accounts[index].refreshToken = tokens.refreshToken
+            } else if let old = legacy.first(where: { $0.id == id }) {
+                accounts[index].accessToken = old.accessToken
+                accounts[index].refreshToken = old.refreshToken
+            }
+        }
+
+        if needsMigration {
+            // Move tokens into the Keychain and rewrite UserDefaults without them.
+            save(accounts)
+        }
         return accounts
+    }
+
+    func removeTokens(for id: UUID) {
+        try? keychain.remove(for: id.uuidString)
+    }
+
+    private func saveTokens(for account: EmailAccount) {
+        let tokens = StoredTokens(accessToken: account.accessToken, refreshToken: account.refreshToken)
+        guard tokens.accessToken != nil || tokens.refreshToken != nil else {
+            removeTokens(for: account.id)
+            return
+        }
+        guard let data = try? JSONEncoder().encode(tokens) else { return }
+        do {
+            try keychain.set(data, for: account.id.uuidString)
+        } catch {
+            assertionFailure("Failed to store tokens in Keychain: \(error)")
+        }
+    }
+
+    private func loadTokens(for id: UUID) -> StoredTokens? {
+        guard let data = try? keychain.data(for: id.uuidString) else { return nil }
+        return try? JSONDecoder().decode(StoredTokens.self, from: data)
     }
 }

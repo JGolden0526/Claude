@@ -9,12 +9,20 @@ struct EmailAccount: Identifiable, Codable {
     var displayName: String
     var email: String
     var isConnected: Bool
+    /// In memory only. Persisted to the Keychain by `AccountStorage`, never encoded.
     var accessToken: String?
+    /// In memory only. Persisted to the Keychain by `AccountStorage`, never encoded.
     var refreshToken: String?
     var tokenExpiry: Date?
     var syncCalendar: Bool
     var syncTasks: Bool
     var lastSyncDate: Date?
+
+    /// Tokens are deliberately excluded so they never reach UserDefaults or backups.
+    private enum CodingKeys: String, CodingKey {
+        case id, provider, displayName, email, isConnected
+        case tokenExpiry, syncCalendar, syncTasks, lastSyncDate
+    }
 
     init(
         id: UUID = UUID(),
